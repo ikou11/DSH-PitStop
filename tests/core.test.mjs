@@ -53,3 +53,30 @@ test("reverse impact handles cycles, does not infer candidate edges", () => {
   );
   assert(!validName("../evil"));
 });
+import { compare, isolate } from "../dist/runtime/core/compare.js";
+const ok = {
+  status: "pass",
+  signature: "ready",
+  tools: {},
+  entries: {},
+  elapsed: 5,
+};
+const fail = { ...ok, status: "fail", signature: "init:x" };
+test("base failure and combination never blame one plugin", async () => {
+  assert.equal(
+    (await isolate(["a", "b"], async () => fail)).reason,
+    "base-failure",
+  );
+  assert.equal(
+    (await isolate(["a", "b"], async (ids) => (ids.length === 2 ? fail : ok)))
+      .reason,
+    "combination",
+  );
+});
+test("unknown baseline blocks approval even when candidate passes", () => {
+  assert.equal(
+    compare({ ...ok, status: "unknown" }, ok, []).decision,
+    "unknown",
+  );
+  assert.equal(compare(ok, ok, ["missing"]).decision, "unknown");
+});

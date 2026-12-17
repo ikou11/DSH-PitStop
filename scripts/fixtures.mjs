@@ -102,3 +102,47 @@ for (const id of ["pitstop-helper", "pitstop-consumer", "pitstop-other"]) {
     "package",
   ]);
 }
+for (const name of [
+  ...Array.from(
+    { length: 15 },
+    (_, i) => "good-" + String(i + 1).padStart(2, "0"),
+  ),
+  "bad-boot",
+  "pair-a",
+  "pair-b",
+  "flaky",
+  "fail-after",
+]) {
+  const dir = "dist/fixtures/" + name + "/package";
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    dir + "/package.json",
+    JSON.stringify({
+      name,
+      version: "1.0.0",
+      type: "module",
+      main: "index.js",
+      dsh: { bundle: { patch: "./cordis.patch.yml" } },
+    }),
+  );
+  writeFileSync(
+    dir + "/cordis.patch.yml",
+    "- insert:\n    - id: pitstop-" + name + "\n      name: " + name + "\n",
+  );
+  writeFileSync(
+    dir + "/index.js",
+    `
+ export const inject=['profileContext']
+ export function apply(ctx){
+ const name=${JSON.stringify(name)}
+ if(name==='bad-boot'||(name==='pair-a'&&ctx.profileContext.startedBundles.includes('pair-b'))||(name==='flaky'&&process.env.PITSTOP_FLAKY==='1')||(name==='fail-after'&&process.env.PITSTOP_AFTER==='1')) throw Error('DSH_PITSTOP_FIXTURE_BOOT')
+ }`,
+  );
+  execFileSync("tar", [
+    "-czf",
+    "dist/fixtures/" + name + ".tgz",
+    "-C",
+    dir + "/..",
+    "package",
+  ]);
+}
