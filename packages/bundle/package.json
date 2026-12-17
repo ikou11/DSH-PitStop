@@ -1,0 +1,23 @@
+{
+  "name": "dsh-pitstop",
+  "version": "0.1.0-dev.0",
+  "description": "DSH-PitStop · 插件诊断与恢复",
+  "type": "module",
+  "engines": {
+    "dsh": "0.3.0-rc.2"
+  },
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  }
+}
