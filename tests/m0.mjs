@@ -194,55 +194,75 @@ try {
         .waitFor();
     }
   }
-  await start();
-  await stop();
-  const baseline = manifest();
-  env.DSH_HOME = join(cwd, "second");
-  run("web", "--dump-config");
-  writeFileSync(join(env.DSH_HOME, "profiles/web/cordis.patch.yml"), patch);
-  plugin("add", pack, fixture("1.0.0"));
-  assert.deepEqual(manifest(), baseline);
-  await start();
-  for (let i = 0; i < 2; i++) {
-    await page.reload();
-    await page.locator("[contenteditable=true]").first().waitFor();
+  if (process.argv.includes("--m1")) {
+    const { testM1 } = await import("./m1.mjs");
+    await testM1({
+      env,
+      bin,
+      plugin,
+      pack,
+      fixture,
+      host,
+      start,
+      stop,
+      invoke,
+      panel,
+      current: () => page,
+    });
+  } else {
+    await start();
+    await stop();
+    const baseline = manifest();
+    env.DSH_HOME = join(cwd, "second");
+    run("web", "--dump-config");
+    writeFileSync(join(env.DSH_HOME, "profiles/web/cordis.patch.yml"), patch);
+    plugin("add", pack, fixture("1.0.0"));
+    assert.deepEqual(manifest(), baseline);
+    await start();
+    for (let i = 0; i < 2; i++) {
+      await page.reload();
+      await page.locator("[contenteditable=true]").first().waitFor();
+    }
+    mkdirSync("evidence/m0", { recursive: true });
+    const scan = JSON.parse(await invoke(tool));
+    assert.equal(scan.profile, "web");
+    assert(
+      scan.bundles.some((b) => b.name === "dsh-pitstop-fixture" && b.enabled),
+    );
+    assert(scan.tools.includes("fixture_ping"));
+    await panel(true);
+    await page
+      .getByTestId("pitstop-overview")
+      .screenshot({ path: "evidence/m0/panel.png" });
+    console.log("T00/T01 profiles, refresh, panel, scan OK");
+    await stop();
+    plugin("remove", "dsh-pitstop");
+    await start();
+    assert.match(await invoke("fixture_ping"), /pong/);
+    assert(!names.includes(tool));
+    await panel(false);
+    await stop();
+    plugin("add", pack, fixture("2.0.0"));
+    await start();
+    const changed = JSON.parse(await invoke(tool));
+    assert(!changed.tools.includes("fixture_ping"));
+    assert(changed.tools.includes("fixture_echo"));
+    await panel(true);
+    writeFileSync(
+      "evidence/m0/scan.json",
+      JSON.stringify({ host: host.version, scan, changed }, null, 2),
+    );
+    console.log("T01 uninstall/reinstall, T08 missing ping OK");
+    await stop();
+    env.DSH_HOME = home;
+    await start();
+    assert.deepEqual(manifest(), baseline);
+    assert.deepEqual(
+      manifest().dsh.profile.bundles,
+      before.dsh.profile.bundles,
+    );
+    console.log("T00 original web profile restart OK");
   }
-  mkdirSync("evidence/m0", { recursive: true });
-  const scan = JSON.parse(await invoke(tool));
-  assert.equal(scan.profile, "web");
-  assert(
-    scan.bundles.some((b) => b.name === "dsh-pitstop-fixture" && b.enabled),
-  );
-  assert(scan.tools.includes("fixture_ping"));
-  await panel(true);
-  await page
-    .getByTestId("pitstop-overview")
-    .screenshot({ path: "evidence/m0/panel.png" });
-  console.log("T00/T01 profiles, refresh, panel, scan OK");
-  await stop();
-  plugin("remove", "dsh-pitstop");
-  await start();
-  assert.match(await invoke("fixture_ping"), /pong/);
-  assert(!names.includes(tool));
-  await panel(false);
-  await stop();
-  plugin("add", pack, fixture("2.0.0"));
-  await start();
-  const changed = JSON.parse(await invoke(tool));
-  assert(!changed.tools.includes("fixture_ping"));
-  assert(changed.tools.includes("fixture_echo"));
-  await panel(true);
-  writeFileSync(
-    "evidence/m0/scan.json",
-    JSON.stringify({ host: host.version, scan, changed }, null, 2),
-  );
-  console.log("T01 uninstall/reinstall, T08 missing ping OK");
-  await stop();
-  env.DSH_HOME = home;
-  await start();
-  assert.deepEqual(manifest(), baseline);
-  assert.deepEqual(manifest().dsh.profile.bundles, before.dsh.profile.bundles);
-  console.log("T00 original web profile restart OK");
 } catch (e) {
   if (page) console.error((await page.locator("body").innerText()).slice(-350));
   throw e;

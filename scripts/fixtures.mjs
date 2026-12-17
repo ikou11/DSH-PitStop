@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 const name = "dsh-pitstop-fixture";
-for (const version of ["1.0.0", "1.1.0", "2.0.0", "2.0.1"]) {
+for (const version of ["1.0.0", "1.0.1", "1.1.0", "2.0.0", "2.0.1"]) {
   const dir = "dist/fixtures/" + version + "/package";
   mkdirSync(dir, { recursive: true });
   writeFileSync(
@@ -9,6 +9,10 @@ for (const version of ["1.0.0", "1.1.0", "2.0.0", "2.0.1"]) {
     JSON.stringify({
       name,
       version,
+      engines: { dsh: "*" },
+      ...(version === "1.0.1"
+        ? { scripts: { postinstall: "echo needs-approval" } }
+        : {}),
       type: "module",
       main: "index.js",
       dsh: { bundle: { patch: "./cordis.patch.yml" } },
@@ -42,6 +46,57 @@ for (const version of ["1.0.0", "1.1.0", "2.0.0", "2.0.1"]) {
   execFileSync("tar", [
     "-czf",
     "dist/fixtures/" + name + "-" + version + ".tgz",
+    "-C",
+    dir + "/..",
+    "package",
+  ]);
+}
+import { resolve } from "node:path";
+for (const id of ["pitstop-helper", "pitstop-consumer", "pitstop-other"]) {
+  const dir = "dist/fixtures/" + id + "/package";
+  mkdirSync(dir, { recursive: true });
+  const consumer = id === "pitstop-consumer";
+  const helper = id === "pitstop-helper";
+  const details = helper
+    ? {}
+    : {
+        dsh: { bundle: { patch: "./cordis.patch.yml" } },
+        ...(consumer
+          ? {
+              dependencies: {
+                "pitstop-helper":
+                  "file:" + resolve("dist/fixtures/pitstop-helper.tgz"),
+              },
+              pitstop: { requires: ["sampleService"] },
+            }
+          : { pitstop: { provides: ["sampleService"] } }),
+      };
+  writeFileSync(
+    dir + "/package.json",
+    JSON.stringify({
+      name: id,
+      version: "1.0.0",
+      main: "index.js",
+      type: "module",
+      ...details,
+    }),
+  );
+  writeFileSync(
+    dir + "/index.js",
+    helper
+      ? 'export default "ready"'
+      : consumer
+        ? 'import ready from "pitstop-helper"; export function apply(){ if(!ready) throw Error("missing") }'
+        : 'export function apply(ctx){ctx.provide("sampleService",{})}',
+  );
+  if (!helper)
+    writeFileSync(
+      dir + "/cordis.patch.yml",
+      "- insert:\n    - id: " + id + "\n      name: " + id + "\n",
+    );
+  execFileSync("tar", [
+    "-czf",
+    "dist/fixtures/" + id + ".tgz",
     "-C",
     dir + "/..",
     "package",
