@@ -105,6 +105,11 @@ export async function testM1({
     "T03 lockfile repair, cancellation, missing lock and service edges OK",
   );
   const update = { kind: "update", name, spec: fixture("1.1.0") };
+  const beforeDownload = fingerprint(dir);
+  assert.throws(() =>
+    planner.prepare([{ ...update, spec: pkg("not-downloaded") }]),
+  );
+  assert.equal(beforeDownload, fingerprint(dir));
   const plan = planner.prepare([update]);
   const patch = join(dir, "cordis.patch.yml");
   const base = readFileSync(patch);

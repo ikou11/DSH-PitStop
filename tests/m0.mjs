@@ -33,7 +33,8 @@ const manifest = () =>
 const tool = "dsh_pitstop_scan";
 let captured,
   names,
-  target = tool;
+  target = tool,
+  args = {};
 // Local OpenAI-compatible scripted model. Only request tools exposed by dsh.
 const server = createServer(async (req, res) => {
   const chunks = [];
@@ -66,7 +67,7 @@ const server = createServer(async (req, res) => {
           index: 0,
           id: "call_test",
           type: "function",
-          function: { name: target, arguments: "{}" },
+          function: { name: target, arguments: JSON.stringify(args) },
         },
       ],
     });
@@ -163,7 +164,8 @@ try {
   assert(host.supported);
   browser = await chromium.launch({ channel: "chrome" });
   const patch = readFileSync(join(profile, "cordis.patch.yml"));
-  async function invoke(name) {
+  async function invoke(name, input = {}) {
+    args = input;
     captured = undefined;
     names = undefined;
     target = name;
@@ -194,7 +196,22 @@ try {
         .waitFor();
     }
   }
-  if (process.argv.includes("--m1")) {
+  if (process.argv.includes("--m3")) {
+    const { testM3 } = await import("./m3.mjs");
+    await testM3({
+      env,
+      bin,
+      plugin,
+      pack,
+      fixture,
+      host,
+      start,
+      stop,
+      invoke,
+      panel,
+      current: () => page,
+    });
+  } else if (process.argv.includes("--m1")) {
     const { testM1 } = await import("./m1.mjs");
     await testM1({
       env,

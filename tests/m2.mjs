@@ -19,7 +19,7 @@ import {
   transact,
   recover,
 } from "../dist/runtime/runner/verify.js";
-import { compare, isolate } from "../dist/runtime/core/compare.js";
+
 const home = mkdtempSync(join(tmpdir(), "pitstop-m2-"));
 const bin =
   process.env.DSH_BIN ||
@@ -60,6 +60,7 @@ try {
     if (version === "2.0.0") assert(diff.tightened.includes("fixture_echo"));
     assert.equal(fingerprint(state.dir), plan.baseline);
   }
+  assert.equal((await probe(bin, state.dir, { ping: true })).ping, "pass");
   const timeout = await probe(bin, state.dir, { timeout: 1 });
   assert.equal(timeout.signature, "timeout");
   const abort = new AbortController();
