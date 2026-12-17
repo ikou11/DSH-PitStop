@@ -1,0 +1,60 @@
+$ node --test tests/*.test.mjs
+✔ engines priority, prereleases, invalid and absent requirements (2.641708ms)
+✔ version policy skips prerelease and incompatible versions (0.261167ms)
+✔ reverse impact handles cycles, does not infer candidate edges (0.4845ms)
+✔ base failure and combination never blame one plugin (0.224583ms)
+✔ unknown baseline blocks approval even when candidate passes (0.104416ms)
+✔ exports do not leak logs, credentials or user paths (0.539667ms)
+✔ pending → applied is single-use, and snapshots validate bytes (16.930916ms)
+✔ an expired plan and a replaced candidate cannot write (5.65425ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 95.209958
+$ node tests/m0.mjs
+DSH 0.3.0-rc.2
+T00/T01 profiles, refresh, panel, scan OK
+T01 uninstall/reinstall, T08 missing ping OK
+T00 original web profile restart OK
+$ node tests/m0.mjs --m1
+DSH 0.3.0-rc.2
+dsh: warning: pitstop-helper declares no dsh.bundle — installed as a plain dependency, not a profile layer
+T02 selection and intentional disable OK
+T03 lockfile repair, cancellation, missing lock and service edges OK
+tar: [fixture]/not-downloaded.tgz: m: No such file or directory
+T04/T05 local registry, concurrent apply, locked selection and build refusal OK
+T05 stale plan, contention and version lock OK
+T04 exact upgrade/downgrade OK
+T11 single/full restore and corruption rejection OK
+$ node tests/m2.mjs
+baseline ready pass 11 { required: [], types: { message: 'string' } }
+1.1.0 pass [] pass
+2.0.0 regression [ 'fixture_echo' ] undefined
+2.0.1 regression [] fail
+T09 timeout and cancellation OK
+dsh: warning: pitstop-helper declares no dsh.bundle — installed as a plain dependency, not a profile layer
+T07 base failure, T10 config/service differences and unknown tool OK
+T06 confirmed bad-boot 15 {
+  ids: [
+    'dsh-pitstop', 'dsh-pitstop-fixture',
+    'bad-boot',    'good-01',
+    'good-02',     'good-03',
+    'good-04',     'good-05',
+    'good-06',     'good-07',
+    'good-08',     'good-09',
+    'good-10',     'good-11',
+    'good-12',     'good-13',
+    'good-14',     'good-15'
+  ],
+  signature: 'init:bad-boot',
+  elapsed: 1365
+}
+T06 second position, T07 combination/unstable, T12 rollback and interrupted verification OK
+$ node tests/m0.mjs --m3
+DSH 0.3.0-rc.2
+T13 UI, keyboard cancel, read-only tool, reload and preview OK
+T14 offline CLI and JSON/Markdown exports OK
