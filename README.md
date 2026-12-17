@@ -2,7 +2,21 @@
 
 为 DeepSeek Harness（dsh）开发的插件诊断与恢复工具。目标是让用户在升级前发现功能退化，在启动失败时定位故障插件，并恢复到验证过的环境。
 
-**项目状态**　Phase 2 设计与验收方案已完成，插件和 CLI 尚未发布。首个实机测试目标为 macOS 上的 dsh 0.3.0-rc.2 Web profile。
+**项目状态**　M0 接入已在真实 Web 宿主验证，功能仍在开发，尚未发布。首个实机测试目标为 macOS 上的 dsh 0.3.0-rc.2 Web profile。
+
+## 本地构建与接入测试
+
+在装有 Node.js 24+、pnpm 11、Chrome 和 dsh Desktop 0.3.0-rc.2 的 macOS 上运行以下命令。可通过 DSH_BIN 指定同版本 CLI。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm fixtures:pack
+dist/bin/dsh-pitstop host
+pnpm test:m0
+```
+
+M0 测试在临时目录启动两个独立的 Web 环境和本地脚本模型，通过无头 Chrome 发送会话请求。无需个人 API 密钥。查看 [M0 结果与技术约定](docs/M0.md)。
 
 ## 开发路线
 
