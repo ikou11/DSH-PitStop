@@ -256,7 +256,7 @@ export class Planner {
       rmSync(working, { recursive: true, force: true });
     }
   }
-  apply(id: string) {
+  apply(id: string, verify = false) {
     const s = this.state;
     return s.locked(() => {
       const plan = this.plan(id);
@@ -271,7 +271,16 @@ export class Planner {
         plan.candidate !== fingerprint(files)
       )
         throw Error("Stale or invalid plan");
+      const journal = join(s.root, "verify.json");
+      if (existsSync(journal)) throw Error("Recovery pending");
       const backup = s.snapshot("before " + id);
+      if (verify)
+        save(journal, {
+          id,
+          backup: backup.id,
+          target: plan.candidate,
+          expected: plan.baseline,
+        });
       const result = s.replace(files, plan.baseline);
       plan.status = "applied";
       save(join(path, "plan.json"), plan);

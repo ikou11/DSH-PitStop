@@ -12,7 +12,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join, resolve, dirname } from "node:path";
+import { join, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { hash, manifest, read, inspect } from "../adapters/profile.js";
 
@@ -174,6 +174,65 @@ export class State {
       throw Error("Invalid snapshot");
     return files;
   }
+  // Only the recovery command may reclaim a lock from an exited writer.
+  reclaim() {
+    const lock = join(this.dir, "package.json.lock");
+    if (!existsSync(lock)) return;
+    const record = readFileSync(lock, "utf8");
+    if (!/^[1-9]\d*\n$/.test(record)) throw Error("Unknown lock holder");
+    try {
+      process.kill(Number(record.trim()), 0);
+      throw Error("Writer active");
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "ESRCH") throw e;
+    }
+    const claim = lock + ".takeover-" + hash(record).slice(0, 16);
+    writeFileSync(claim, "", { flag: "wx" });
+    try {
+      if (readFileSync(lock, "utf8") === record) rmSync(lock);
+    } finally {
+      rmSync(claim);
+    }
+  }
+  resumePartial(original: string) {
+    const file = join(this.root, "pending.json");
+    if (!existsSync(file)) return;
+    const j = read<{
+      stage: string;
+      expected: string;
+      target: string;
+      items: string[];
+    }>(file);
+    if (
+      dirname(j.stage) !== this.root ||
+      !j.stage.startsWith(join(this.root, "apply-")) ||
+      !Array.isArray(j.items)
+    )
+      throw Error("Invalid journal");
+    const oldHash = fingerprint(original);
+    if (oldHash !== j.expected && oldHash !== j.target)
+      throw Error("Unexpected backup");
+    if (
+      hash(JSON.stringify(managed.map((n, i) => [n, j.items[i]]))) !== j.target
+    )
+      throw Error("Invalid journal entries");
+    for (const [i, name] of managed.entries()) {
+      const now = digest(join(this.dir, name));
+      const prior = digest(join(original, name));
+      const previous = digest(join(j.stage, "previous", name));
+      if (
+        now !== prior &&
+        now !== j.items[i] &&
+        (previous === "-" || now !== previous) &&
+        !(now === "-" && previous !== "-")
+      )
+        throw Error("Concurrent modification");
+    }
+    // Preserve material from the incomplete transaction, even if recovery is interrupted.
+    renameSync(file, join(j.stage, "interrupted.json"));
+    if (fingerprint(this.dir) !== oldHash)
+      this.replace(original, fingerprint(this.dir));
+  }
   locked<T>(fn: () => T) {
     const lock = join(this.dir, "package.json.lock");
     writeFileSync(lock, process.pid + "\n", { flag: "wx", mode: 0o600 });
@@ -196,7 +255,12 @@ export class State {
       throw Error("Concurrent modification");
     const journal = join(this.root, "pending.json");
     if (existsSync(journal)) throw Error("Recovery pending");
-    save(journal, { stage, expected, target });
+    save(journal, {
+      stage,
+      expected,
+      target,
+      items: managed.map((n) => digest(join(next, n))),
+    });
     const changed: string[] = [];
     try {
       for (const file of managed) {

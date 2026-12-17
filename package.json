@@ -7,7 +7,8 @@
     "fixtures:pack": "node scripts/fixtures.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:m0": "node tests/m0.mjs",
-    "test:m1": "node tests/m0.mjs --m1"
+    "test:m1": "node tests/m0.mjs --m1",
+    "test:m2": "node tests/m2.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

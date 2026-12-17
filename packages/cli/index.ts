@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { State, policy } from "../runner/state.js";
 import { Planner, type Action } from "../runner/plan.js";
 import { recommend, validName } from "../core/diagnostics.js";
+import { simulate, bisect, transact, recover } from "../runner/verify.js";
 import { save } from "../runner/state.js";
 const desktop =
   "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh";
@@ -33,6 +34,11 @@ async function main() {
       action: { type: "string" },
       package: { type: "string", multiple: true },
       registry: { type: "string" },
+      trusted: { type: "boolean" },
+      critical: { type: "string", multiple: true },
+      check: { type: "string" },
+      keep: { type: "string", multiple: true },
+      "target-host": { type: "string" },
       stopped: { type: "boolean" },
     },
   });
@@ -70,6 +76,28 @@ async function main() {
     );
   }
   if (!host.supported) throw Error("Unsupported host version");
+  const controller = new AbortController();
+  process.once("SIGINT", () => controller.abort());
+  const opts = { signal: controller.signal };
+  if (["simulate", "bisect", "recover"].includes(command) && !v.trusted)
+    throw Error(
+      "Review all bundles and pass --trusted to execute them in a copy",
+    );
+  if (command === "simulate" && v.plan) {
+    const report = await simulate(
+      planner,
+      v.plan,
+      v.critical || [],
+      opts,
+      v["target-host"],
+    );
+    if (report.diff.decision !== "pass")
+      process.exitCode = report.diff.decision === "regression" ? 1 : 2;
+    return report;
+  }
+  if (command === "bisect") return bisect(planner, opts, v.check, v.keep);
+  if (command === "recover" && v.stopped && v.confirm === "restore")
+    return recover(planner, opts);
   if (command === "snapshot") return state.locked(() => state.snapshot());
   if (command === "restore" && v.snapshot)
     return planner.prepare([
@@ -104,7 +132,13 @@ async function main() {
   if (command === "apply" && v.plan) {
     if (v.confirm !== v.plan || !v.stopped)
       throw Error("Stop Web, then pass --stopped --confirm <plan-id>");
-    return planner.apply(v.plan);
+    const plan = planner.plan(v.plan);
+    if (plan.actions.every((a) => a.kind === "lock" || a.kind === "unlock"))
+      return planner.apply(v.plan);
+    if (!v.trusted) throw Error("Runtime verification requires --trusted");
+    const result = await transact(planner, v.plan, opts);
+    if ("recovery" in result) process.exitCode = 1;
+    return result;
   }
   throw Error(
     "Expected host, scan, doctor, versions, history, snapshot, plan, apply, cancel or restore",
@@ -119,5 +153,6 @@ main()
   .catch((error) => {
     const message = error.stderr ? "Package operation failed" : error.message;
     console.error(JSON.stringify({ error: message }));
-    process.exitCode = message === "Recovery pending" ? 5 : 3;
+    process.exitCode =
+      error.name === "AbortError" ? 4 : message === "Recovery pending" ? 5 : 3;
   });
