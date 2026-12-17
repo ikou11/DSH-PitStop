@@ -1,0 +1,16 @@
+attempt	count	signature	elapsed_ms	ids
+1	20	init:bad-boot	1450	dsh-pitstop,dsh-pitstop-fixture,pitstop-consumer,pitstop-other,bad-boot,good-01,good-02,good-03,good-04,good-05,good-06,good-07,good-08,good-09,good-10,good-11,good-12,good-13,good-14,good-15
+2	20	init:bad-boot	1369	dsh-pitstop,dsh-pitstop-fixture,pitstop-consumer,pitstop-other,bad-boot,good-01,good-02,good-03,good-04,good-05,good-06,good-07,good-08,good-09,good-10,good-11,good-12,good-13,good-14,good-15
+3	0	ready	1368	[]
+4	10	init:bad-boot	1367	dsh-pitstop,dsh-pitstop-fixture,pitstop-consumer,pitstop-other,bad-boot,good-01,good-02,good-03,good-04,good-05
+5	10	ready	1370	good-06,good-07,good-08,good-09,good-10,good-11,good-12,good-13,good-14,good-15
+6	5	init:bad-boot	1367	dsh-pitstop,dsh-pitstop-fixture,pitstop-consumer,pitstop-other,bad-boot
+7	5	ready	1370	good-01,good-02,good-03,good-04,good-05
+8	4	ready	1369	dsh-pitstop,dsh-pitstop-fixture,pitstop-consumer,pitstop-other
+9	2	init:bad-boot	1369	pitstop-other,bad-boot
+10	1	ready	1368	pitstop-other
+11	1	init:bad-boot	1374	bad-boot
+12	20	init:bad-boot	1369	dsh-pitstop,dsh-pitstop-fixture,pitstop-consumer,pitstop-other,bad-boot,good-01,good-02,good-03,good-04,good-05,good-06,good-07,good-08,good-09,good-10,good-11,good-12,good-13,good-14,good-15
+13	19	ready	1371	dsh-pitstop,dsh-pitstop-fixture,pitstop-consumer,pitstop-other,good-01,good-02,good-03,good-04,good-05,good-06,good-07,good-08,good-09,good-10,good-11,good-12,good-13,good-14,good-15
+14	20	init:bad-boot	1365	dsh-pitstop,dsh-pitstop-fixture,pitstop-consumer,pitstop-other,bad-boot,good-01,good-02,good-03,good-04,good-05,good-06,good-07,good-08,good-09,good-10,good-11,good-12,good-13,good-14,good-15
+15	19	ready	1369	dsh-pitstop,dsh-pitstop-fixture,pitstop-consumer,pitstop-other,good-01,good-02,good-03,good-04,good-05,good-06,good-07,good-08,good-09,good-10,good-11,good-12,good-13,good-14,good-15
