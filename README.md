@@ -2,7 +2,7 @@
 
 为 DeepSeek Harness（dsh）开发的插件诊断与恢复工具。目标是让用户在升级前发现功能退化，在启动失败时定位故障插件，并恢复到验证过的环境。
 
-**项目状态**　Phase 2 设计与验收方案已完成，插件和 CLI 尚未发布。文档中的 Guardian 是开发代号。首个实机测试目标为 macOS 上的 dsh 0.3.0-rc.2 Web profile。
+**项目状态**　Phase 2 设计与验收方案已完成，插件和 CLI 尚未发布。首个实机测试目标为 macOS 上的 dsh 0.3.0-rc.2 Web profile。
 
 ## 开发路线
 
