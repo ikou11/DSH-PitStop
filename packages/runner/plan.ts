@@ -69,6 +69,9 @@ export class Planner {
     const base = s.scan(),
       p = policy(s.dir);
     const before = manifest(s.dir);
+    if (base.rows.some((r) => ["local", "link", "unknown"].includes(r.source)))
+      throw Error("Linked or unknown packages are read-only");
+
     const skipped: string[] = [];
     if (actions.length > 1) {
       actions = actions.filter((a) => {
@@ -167,6 +170,12 @@ export class Planner {
               ? source.slice(5)
               : item.version
             : spec;
+          if (
+            (current?.source === "archive" && !target.startsWith("/")) ||
+            (current?.source === "git" && !target.startsWith("github:")) ||
+            (current?.source === "npm" && !valid(target))
+          )
+            throw Error("Refusing an implicit source change");
           pm([
             "add",
             "--save-exact",
@@ -177,6 +186,7 @@ export class Planner {
             join(working, "node_modules", name, "package.json"),
           );
           if (
+            !Object.hasOwn(manifest(working).dependencies || {}, name) ||
             installed.name !== name ||
             installed.version !==
               (item?.version || (valid(target) ? target : installed.version)) ||
@@ -227,6 +237,16 @@ export class Planner {
           throw Error("Build authorization required");
       }
       const report = inspect(working, s.host);
+      if (
+        !full &&
+        Object.keys(manifest(working).dependencies || {})
+          .sort()
+          .join(",") !==
+          Object.keys(before.dependencies || {})
+            .sort()
+            .join(",")
+      )
+        throw Error("Unexpected direct dependency change");
       if (
         report.findings.some(
           (f) =>

@@ -20,7 +20,27 @@ await compile("packages/bundle/index.ts", out + "/index.js");
 for (const file of ["package.json", "cordis.patch.yml"])
   copyFileSync("packages/bundle/" + file, out + "/" + file);
 copyFileSync("packages/web/client.js", out + "/client.js");
-execFileSync("tar", ["-czf", "dist/dsh-pitstop.tgz", "-C", "dist", "package"]);
+
 mkdirSync("dist/bin", { recursive: true });
 await compile("packages/cli/index.ts", "dist/bin/dsh-pitstop");
 chmodSync("dist/bin/dsh-pitstop", 0o755);
+
+copyFileSync("dist/bin/dsh-pitstop", out + "/cli.mjs");
+chmodSync(out + "/cli.mjs", 0o755);
+execFileSync(
+  "tar",
+  [
+    "-czf",
+    "dist/dsh-pitstop.tgz",
+    "-C",
+    "dist",
+    ...[
+      "package.json",
+      "index.js",
+      "client.js",
+      "cli.mjs",
+      "cordis.patch.yml",
+    ].map((name) => "package/" + name),
+  ],
+  { env: { ...process.env, COPYFILE_DISABLE: "1" } },
+);

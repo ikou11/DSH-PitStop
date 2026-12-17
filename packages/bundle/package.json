@@ -1,10 +1,13 @@
 {
   "name": "dsh-pitstop",
-  "version": "0.1.0-dev.0",
+  "version": "0.1.0-rc.1",
   "description": "DSH-PitStop · 插件诊断与恢复",
   "type": "module",
   "engines": {
     "dsh": "0.3.0-rc.2"
+  },
+  "bin": {
+    "dsh-pitstop": "./cli.mjs"
   },
   "main": "./index.js",
   "exports": {

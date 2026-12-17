@@ -46,6 +46,7 @@ export type Options = {
   signal?: AbortSignal;
   timeout?: number;
   ping?: boolean;
+  progress?: (step: string) => void;
   env?: Record<string, string>;
   trialEnv?: (n: number) => Record<string, string>;
 };
@@ -73,6 +74,8 @@ export async function probe(
     opts.signal?.throwIfAborted();
     copyProfile(source, dir);
     const m = manifest(dir);
+    if (m.dsh.profile.bundles.includes("pitstop-runtime-probe"))
+      throw Error("Reserved probe id");
     const id = "pitstop-runtime-probe";
     const moduleDir = join(dir, "node_modules", id);
     if (lstatSync(moduleDir, { throwIfNoEntry: false }))

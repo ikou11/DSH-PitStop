@@ -37,6 +37,7 @@ export async function bisect(
     names,
     async (ids) => {
       trial++;
+      opts.progress?.("trial " + trial);
       if (fingerprint(s.dir) !== baseline) throw Error("Baseline changed");
       const selected = all.filter((n) => base.includes(n) || ids.includes(n));
       const r = await probe(binary, s.dir, {
@@ -85,10 +86,15 @@ export async function simulate(
     plan.expires <= Date.now()
   )
     throw Error("Stale plan");
+  const receipt = join(s.path(id), "verification.json");
+  // A failed or cancelled retry must invalidate any earlier approval.
+  rmSync(receipt, { force: true });
+  opts.progress?.("baseline");
   const before = await probe(binary, s.dir, {
     ...opts,
     ping: critical.includes("fixture_ping"),
   });
+  opts.progress?.("candidate");
   const after = await probe(targetHost || binary, files, {
     ...opts,
     ping: critical.includes("fixture_ping"),
@@ -145,6 +151,9 @@ export async function simulate(
     coverage,
   };
   save(join(s.path(id), "report.json"), report);
+  save(join(s.path(id), "verification.json"), {
+    hash: hash(JSON.stringify(report)),
+  });
   return report;
 }
 export type Simulation = Awaited<ReturnType<typeof simulate>>;
@@ -158,6 +167,8 @@ export async function transact(
   const report = read<Simulation>(join(s.path(id), "report.json"));
   const plan = planner.plan(id);
   if (
+    read<{ hash: string }>(join(s.path(id), "verification.json")).hash !==
+      hash(JSON.stringify(report)) ||
     report.diff?.decision !== "pass" ||
     report.baseline !== plan.baseline ||
     report.candidate !== plan.candidate

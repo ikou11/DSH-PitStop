@@ -7,6 +7,8 @@ import { State, policy } from "../runner/state.js";
 import { Planner, type Action } from "../runner/plan.js";
 import { recommend, validName } from "../core/diagnostics.js";
 import { simulate, bisect, transact, recover } from "../runner/verify.js";
+import { detail, runs } from "../runner/reports.js";
+import { markdown, redact, redactText } from "../core/report.js";
 import { save } from "../runner/state.js";
 const desktop =
   "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh";
@@ -25,6 +27,7 @@ async function main() {
   } = parseArgs({
     allowPositionals: true,
     options: {
+      help: { type: "boolean", short: "h" },
       profile: { type: "string" },
       json: { type: "boolean" },
       plan: { type: "string" },
@@ -39,9 +42,28 @@ async function main() {
       check: { type: "string" },
       keep: { type: "string", multiple: true },
       "target-host": { type: "string" },
+      run: { type: "string" },
+      format: { type: "string" },
       stopped: { type: "boolean" },
     },
   });
+  if (v.help || !command)
+    return `DSH-PitStop · Web
+Set DSH_HOME to the profile home. DSH_BIN overrides the host executable.
+host
+scan | doctor | history | snapshot                        --profile web
+versions --name PACKAGE [--registry URL]                 --profile web
+plan --package NAME@VERSION [--package NAME@VERSION]     --profile web
+plan --action enable|disable|lock|unlock --name NAME     --profile web
+plan --action repair                                     --profile web
+restore --snapshot ID [--name NAME]                      --profile web
+simulate --trusted --plan ID [--critical TOOL]           --profile web
+bisect --trusted [--check boot|TOOL] [--keep PACKAGE]    --profile web
+cancel --plan ID                                         --profile web
+apply --trusted --stopped --plan ID --confirm ID         --profile web
+recover --trusted --stopped --confirm restore            --profile web
+report [--run ID] [--format markdown]                    --profile web
+Only use --trusted with reviewed code. Stop Web before --stopped.`;
   const host = discoverHost();
   if (command === "host") return host;
   if (v.profile !== "web" || !process.env.DSH_HOME)
@@ -58,22 +80,38 @@ async function main() {
           : 0;
     return report;
   }
-  if (command === "history") return state.history();
+  if (command === "report") {
+    const report = v.run ? detail(state, v.run) : redact(state.scan());
+    if (v.format === "markdown") return markdown(report);
+    return report;
+  }
+  if (command === "history")
+    return { snapshots: state.history(), runs: runs(state) };
   if (command === "versions" && v.name && validName(v.name)) {
     const registry = new URL(v.registry || "https://registry.npmjs.org");
     if (registry.protocol !== "https:" && registry.hostname !== "127.0.0.1")
       throw Error("HTTPS required");
-    const response = await fetch(
-      new URL(encodeURIComponent(v.name), registry),
-      { signal: AbortSignal.timeout(8000), redirect: "error" },
-    );
-    if (!response.ok) throw Error("Registry unavailable");
-    const data = await response.json();
-    return recommend(
-      Object.values(data.versions),
-      host.version,
-      policy(state.dir).locked.includes(v.name),
-    );
+    const current = state.scan().rows.find((row) => row.id === v.name);
+    const installed = current && "version" in current ? current.version : null;
+    try {
+      const response = await fetch(
+        new URL(encodeURIComponent(v.name), registry),
+        { signal: AbortSignal.timeout(8000), redirect: "error" },
+      );
+      if (!response.ok) throw Error();
+      const data = await response.json();
+      return {
+        installed,
+        ...recommend(
+          Object.values(data.versions),
+          host.version,
+          policy(state.dir).locked.includes(v.name),
+        ),
+      };
+    } catch {
+      process.exitCode = 2;
+      return { installed, status: "unknown", reason: "registry unavailable" };
+    }
   }
   if (!host.supported) throw Error("Unsupported host version");
   const controller = new AbortController();
@@ -95,9 +133,22 @@ async function main() {
       process.exitCode = report.diff.decision === "regression" ? 1 : 2;
     return report;
   }
-  if (command === "bisect") return bisect(planner, opts, v.check, v.keep);
-  if (command === "recover" && v.stopped && v.confirm === "restore")
-    return recover(planner, opts);
+  if (command === "bisect") {
+    const result = await bisect(planner, opts, v.check, v.keep);
+    process.exitCode = result.candidate
+      ? 1
+      : result.reason === "not-reproduced"
+        ? 0
+        : 2;
+    return result;
+  }
+  if (command === "recover" && v.stopped && v.confirm === "restore") {
+    try {
+      return await recover(planner, opts);
+    } catch {
+      throw Error("Recovery pending");
+    }
+  }
   if (command === "snapshot") return state.locked(() => state.snapshot());
   if (command === "restore" && v.snapshot)
     return planner.prepare([
@@ -147,12 +198,18 @@ async function main() {
 main()
   .then((result) =>
     console.log(
-      JSON.stringify(result, null, process.argv.includes("--json") ? 0 : 2),
+      typeof result === "string"
+        ? result
+        : JSON.stringify(
+            redact(Object.assign({ schemaVersion: 1 }, result)),
+            null,
+            process.argv.includes("--json") ? 0 : 2,
+          ),
     ),
   )
   .catch((error) => {
     const message = error.stderr ? "Package operation failed" : error.message;
-    console.error(JSON.stringify({ error: message }));
+    console.error(JSON.stringify({ error: redactText(message) }));
     process.exitCode =
       error.name === "AbortError" ? 4 : message === "Recovery pending" ? 5 : 3;
   });
