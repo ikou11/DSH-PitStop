@@ -2,6 +2,9 @@ import { defineTool } from "@deepseek-ai/dsh-tools";
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { State } from "../runner/state.js";
+import { Operations } from "./operations.js";
+import { redact } from "../core/report.js";
+import { detail } from "../runner/reports.js";
 export const inject = ["tools", "profileContext", "pluginManager", "webServer"];
 interface Context {
   profileContext: { name: string; home: string };
@@ -38,7 +41,41 @@ interface Context {
 export function apply(ctx: Context) {
   if (ctx.profileContext.name !== "web") return;
   const state = new State(ctx.profileContext.home, "0.3.0-rc.2");
-  const doctor = () => state.scan();
+  const doctor = () => redact(state.scan());
+  const ops = new Operations(state);
+  ctx.effect(() => () => ops.dispose(), "PitStop jobs");
+  for (const [name, description, keys, fn] of [
+    [
+      "plan",
+      "Draft an impact summary only. No write permission. Actions: enable, disable, repair, update, restore.",
+      ["name", "action"],
+      (a: Record<string, string>) => ops.draft(a.name, a.action),
+    ],
+    ["run_status", "Read the latest job and plan IDs", [], () => ops.status()],
+    [
+      "diff",
+      "Read a saved run by ID without exposing raw logs",
+      ["id"],
+      (a: Record<string, string>) => detail(state, a.id),
+    ],
+  ] as const) {
+    ctx.tools.register(
+      defineTool({
+        name: "dsh_pitstop_" + name,
+        description,
+        parameters: Object.fromEntries(
+          keys.map((k) => [k, { type: "string", required: true }]),
+        ),
+        output: {
+          schema: { type: "string" },
+          render: (_, text) => [{ type: "text", text }],
+        },
+        async execute(args) {
+          return JSON.stringify(redact(fn(args)));
+        },
+      }),
+    );
+  }
   ctx.effect(
     () =>
       ctx.webServer.register({
@@ -51,14 +88,8 @@ export function apply(ctx: Context) {
             res.writeHead(403).end();
             return;
           }
-          if (req.method !== "GET") {
-            res.writeHead(405).end();
-            return;
-          }
           try {
-            const report = doctor();
-            res.setHeader("Content-Type", "application/json");
-            res.end(JSON.stringify({ report, history: state.history() }));
+            await ops.serve(req, res);
           } catch {
             res.writeHead(500).end();
           }
